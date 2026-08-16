@@ -47,7 +47,7 @@ export default function ScannerScreen({ navigation }) {
         })
       ])
     );
-    
+
     anim.start();
     return () => anim.stop();
   }, [scanMode]);
@@ -90,7 +90,7 @@ export default function ScannerScreen({ navigation }) {
       } else {
         result = await scannerService.scanLabel(payload);
       }
-      
+
       navigation.navigate('ProductAnalysis', {
         productName: result.productName,
         scanData: result.scanData
@@ -170,7 +170,7 @@ export default function ScannerScreen({ navigation }) {
         >
           <Text style={styles.controlBtnText}>✕ Close</Text>
         </TouchableOpacity>
-        
+
         <TouchableOpacity
           style={[styles.controlBtn, flashOn && styles.controlBtnActive]}
           onPress={() => setFlashOn(!flashOn)}
@@ -194,7 +194,7 @@ export default function ScannerScreen({ navigation }) {
               Barcode Scan
             </Text>
           </TouchableOpacity>
-          
+
           <TouchableOpacity
             style={[styles.modeTab, scanMode === 'label' && styles.modeTabActive]}
             onPress={() => handleModeChange('label')}
@@ -224,7 +224,7 @@ export default function ScannerScreen({ navigation }) {
 
           {/* Red line indicator for Barcode */}
           {scanMode === 'barcode' && <View style={styles.barcodeCenterLine} />}
-          
+
           <Animated.View style={[
             styles.laserLine,
             scanMode === 'barcode' ? styles.laserRed : styles.laserGreen,
@@ -242,7 +242,7 @@ export default function ScannerScreen({ navigation }) {
       {/* Interactive Mock simulation drawer at bottom */}
       <View style={styles.bottomSection}>
         <Text style={styles.simulationHeader}>Simulate Real API Barcode Scans</Text>
-        
+
         <View style={styles.simulationActions}>
           {scanMode === 'barcode' ? (
             <>
