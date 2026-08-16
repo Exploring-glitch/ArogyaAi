@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Animated, LayoutAnimation, Platform, UIManager, ActivityIndicator, Alert } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useIsFocused } from '@react-navigation/native';
 import { COLORS, FONTS, SPACING, SHADOWS } from '../utils/theme';
 import { scannerService } from '../services/scannerService';
 import { openFoodFactsService } from '../services/openFoodFactsService';
@@ -14,18 +15,32 @@ export default function ScannerScreen({ navigation }) {
   const [flashOn, setFlashOn] = useState(false);
   const [loading, setLoading] = useState(false);
   const [scanned, setScanned] = useState(false);
+  const [lastBarcode, setLastBarcode] = useState(null); // Displays scanned barcode temporarily
 
   // Camera permissions hook
   const [permission, requestPermission] = useCameraPermissions();
+  
+  // Track screen focus state to auto-reset scanning lock
+  const isFocused = useIsFocused();
 
   // Animation values
   const laserTranslateY = useRef(new Animated.Value(0)).current;
+
+  // Reset scanner state when screen gets refocused
+  useEffect(() => {
+    if (isFocused) {
+      console.log('[SCANNER] Scanner Screen is now focused. Resetting scanned state to false.');
+      setScanned(false);
+      setLastBarcode(null);
+    }
+  }, [isFocused]);
 
   // Change modes with animation
   const handleModeChange = (mode) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setScanMode(mode);
-    setScanned(false); // Reset scan state when switching modes
+    setScanned(false);
+    setLastBarcode(null);
   };
 
   // Start laser loop animation
@@ -47,27 +62,47 @@ export default function ScannerScreen({ navigation }) {
         })
       ])
     );
-
+    
     anim.start();
     return () => anim.stop();
   }, [scanMode]);
 
   // Real Barcode scanned trigger handler
   const handleBarcodeScanned = async ({ type, data }) => {
+    if (scanned) return; // Prevent duplicate rapid scans
+    
     setScanned(true);
+    setLastBarcode(data);
+    
+    console.log(`[SCANNER] Barcode detected: ${data}`);
+    console.log(`[SCANNER] Fetching product: ${data}`);
+    
     setLoading(true);
     try {
-      // Fetch product details from real Open Food Facts API
-      const result = await openFoodFactsService.fetchProductByBarcode(data);
+      let result;
+      try {
+        // Try calling the real API first
+        result = await openFoodFactsService.fetchProductByBarcode(data);
+      } catch (apiError) {
+        console.warn(`[SCANNER] Real API lookup failed: ${apiError.message}. Trying mock database fallback.`);
+        // Fall back to scannerService mock values (e.g. Oreo/Maggi/Granola fallback)
+        result = await scannerService.scanBarcode(data);
+      }
+
+      console.log(`[NAVIGATION] Opening Product Analysis: ${result.productName}`);
       navigation.navigate('ProductAnalysis', {
         productName: result.productName,
         scanData: result.scanData
       });
     } catch (error) {
+      console.error(`[SCANNER] Both API and Mock lookup failed: ${error.message}`);
       Alert.alert(
         "Product Not Found",
-        "We couldn't find this product in the Open Food Facts database. Try scanning the nutrition label instead.",
-        [{ text: "Scan Again", onPress: () => setScanned(false) }]
+        "We couldn't find this product. Try scanning the nutrition label instead.",
+        [{ text: "Scan Again", onPress: () => {
+          setScanned(false);
+          setLastBarcode(null);
+        } }]
       );
     } finally {
       setLoading(false);
@@ -76,34 +111,50 @@ export default function ScannerScreen({ navigation }) {
 
   // Simulated Trigger handler supporting real APIs
   const triggerScanResult = async (type, payload) => {
+    setScanned(true);
+    if (type === 'barcode') {
+      setLastBarcode(payload);
+      console.log(`[SCANNER] Barcode detected (Simulated): ${payload}`);
+      console.log(`[SCANNER] Fetching product: ${payload}`);
+    } else {
+      console.log(`[SCANNER] Label OCR detected (Simulated): ${payload}`);
+    }
+    
     setLoading(true);
     try {
       let result;
       if (type === 'barcode') {
-        // Run API check for barcodes (even mock ones call the real API in this step!)
-        // If payload is standard mock string, fall back to scannerService mock values
-        if (payload.length > 5 && (payload.startsWith('890') || payload.startsWith('762') || payload.startsWith('544'))) {
+        try {
+          // Try calling the real API first
           result = await openFoodFactsService.fetchProductByBarcode(payload);
-        } else {
+        } catch (apiError) {
+          console.log(`[SCANNER] API lookup failed, falling back to mock database: ${apiError.message}`);
+          // Fall back to scannerService mock values (e.g. Oreo/Maggi/Granola fallback)
           result = await scannerService.scanBarcode(payload);
         }
       } else {
         result = await scannerService.scanLabel(payload);
       }
-
+      
+      console.log(`[NAVIGATION] Opening Product Analysis: ${result.productName}`);
       navigation.navigate('ProductAnalysis', {
         productName: result.productName,
         scanData: result.scanData
       });
     } catch (error) {
+      console.error(`[SCANNER] Scanning failed: ${error.message}`);
       Alert.alert(
         "Scan Resolution Error",
-        "Unable to fetch product details from API. Please verify your network connection.",
-        [{ text: "Retry", onPress: () => setScanned(false) }]
+        "Unable to fetch product details. Please verify your network connection.",
+        [{
+          text: "Retry", onPress: () => {
+            setScanned(false);
+            setLastBarcode(null);
+          }
+        }]
       );
     } finally {
       setLoading(false);
-      setScanned(false);
     }
   };
 
@@ -237,6 +288,13 @@ export default function ScannerScreen({ navigation }) {
             ? 'Align barcode inside the frame to scan'
             : 'Position ingredients label text within the frame'}
         </Text>
+        
+        {/* Scanned Barcode Overlay text */}
+        {lastBarcode && (
+          <View style={styles.barcodeDisplayBox}>
+            <Text style={styles.barcodeDisplayText}>Scanned Barcode: {lastBarcode}</Text>
+          </View>
+        )}
       </View>
 
       {/* Interactive Mock simulation drawer at bottom */}
@@ -517,6 +575,20 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: SPACING.lg,
   },
+  barcodeDisplayBox: {
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    marginTop: SPACING.md,
+  },
+  barcodeDisplayText: {
+    color: '#FCA5A5',
+    fontSize: 12,
+    fontWeight: FONTS.bold,
+  },
   bottomSection: {
     backgroundColor: 'rgba(15, 23, 42, 0.95)',
     borderTopWidth: 1,
@@ -565,4 +637,3 @@ const styles = StyleSheet.create({
     fontWeight: FONTS.semibold,
   },
 });
-

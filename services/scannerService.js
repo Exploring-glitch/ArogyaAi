@@ -1,6 +1,35 @@
 import { COLORS } from '../utils/theme';
 import { calculateHealthScore } from '../utils/scoringEngine';
 
+// Common Maggi Rich Tomato Ketchup EAN dataset
+const MAGGI_KETCHUP_MOCK = {
+  productName: 'Maggi Rich Tomato Ketchup',
+  scanData: {
+    ingredients: [
+      { name: 'Water', safety: 'safe', type: 'base' },
+      { name: 'Tomato Paste (28.1%)', safety: 'safe', type: 'vegetable extract' },
+      { name: 'Refined Sugar', safety: 'danger', type: 'sweetener' },
+      { name: 'Iodised Salt', safety: 'warning', type: 'sodium' },
+      { name: 'Glacial Acetic Acid (E260)', safety: 'safe', type: 'acidity regulator' },
+      { name: 'Thickeners (E1422, E415)', safety: 'warning', type: 'stabilizers' },
+      { name: 'Preservative (E211)', safety: 'danger', type: 'chemical preservative' },
+      { name: 'Onion & Garlic Powder', safety: 'safe', type: 'natural seasoning' }
+    ],
+    allergens: [],
+    additives: 2,
+    nutrition: {
+      calories: '120 kcal',
+      protein: '0.8 g',
+      carbohydrates: '29.2 g',
+      sugar: '28.5 g',
+      fat: '0 g',
+      saturatedFat: '0 g',
+      fibre: '0 g',
+      sodium: '950 mg'
+    }
+  }
+};
+
 // Mock database representing scan outputs with raw nutrition facts
 const MOCK_PRODUCTS = {
   barcode: {
@@ -76,7 +105,62 @@ const MOCK_PRODUCTS = {
           sodium: '320 mg'
         }
       }
-    }
+    },
+    '7622300744611': {
+      productName: 'Classic Oreo Cream Biscuits',
+      scanData: {
+        ingredients: [
+          { name: 'Wheat Flour', safety: 'safe', type: 'base' },
+          { name: 'Sugar', safety: 'danger', type: 'sweetener' },
+          { name: 'Palm Oil', safety: 'warning', type: 'fat' },
+          { name: 'Cocoa Powder', safety: 'safe', type: 'flavor' },
+          { name: 'High Fructose Corn Syrup', safety: 'danger', type: 'sweetener' },
+          { name: 'Soy Lecithin (E322)', safety: 'safe', type: 'emulsifier' }
+        ],
+        allergens: ['Gluten', 'Soy'],
+        additives: 1,
+        nutrition: {
+          calories: '480 kcal',
+          protein: '4.8 g',
+          carbohydrates: '72 g',
+          sugar: '38.0 g',
+          fat: '20 g',
+          saturatedFat: '9.8 g',
+          fibre: '1.2 g',
+          sodium: '520 mg'
+        }
+      }
+    },
+    '8901058002317': {
+      productName: 'Maggi Masala Instant Noodles',
+      scanData: {
+        ingredients: [
+          { name: 'Wheat Flour', safety: 'safe', type: 'base' },
+          { name: 'Palm Oil', safety: 'warning', type: 'fat' },
+          { name: 'Iodised Salt', safety: 'warning', type: 'sodium' },
+          { name: 'Spices Mix (Turmeric, Coriander, Cumin)', safety: 'safe', type: 'spice' },
+          { name: 'Monosodium Glutamate (E621)', safety: 'danger', type: 'flavor enhancer' },
+          { name: 'Potassium Carbonate', safety: 'warning', type: 'acidity regulator' }
+        ],
+        allergens: ['Gluten'],
+        additives: 2,
+        nutrition: {
+          calories: '427 kcal',
+          protein: '8.0 g',
+          carbohydrates: '62.5 g',
+          sugar: '1.2 g',
+          fat: '15.7 g',
+          saturatedFat: '6.8 g',
+          fibre: '2.0 g',
+          sodium: '1160 mg'
+        }
+      }
+    },
+    // Maggi Tomato Ketchup packaging size mappings
+    '8901058001198': MAGGI_KETCHUP_MOCK, // 485g
+    '8901058014044': MAGGI_KETCHUP_MOCK, // 960g
+    '8901058001204': MAGGI_KETCHUP_MOCK, // 190g
+    '8901058016222': MAGGI_KETCHUP_MOCK  // 75g
   },
   label: {
     orange_juice: {
@@ -168,7 +252,6 @@ export const scannerService = {
       setTimeout(() => {
         const product = MOCK_PRODUCTS.barcode[code];
         if (product) {
-          // Dynamic calculation injection
           const scoringResult = calculateHealthScore(product.scanData.nutrition);
           resolve({
             productName: product.productName,

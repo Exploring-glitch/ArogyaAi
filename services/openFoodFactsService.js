@@ -39,14 +39,18 @@ export const openFoodFactsService = {
     try {
       const url = `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`;
       
+      console.log(`[OFF] Request started: ${url}`);
+      
       const response = await fetch(url, {
         headers: {
           'User-Agent': 'ArogyaAi - Android - Version 1.0.0'
         }
       });
       
+      console.log(`[OFF] Response received: ${response.status}`);
+      
       if (!response.ok) {
-        throw new Error('API server returned an error.');
+        throw new Error(`API server returned HTTP error status ${response.status}.`);
       }
       
       const data = await response.json();
@@ -104,9 +108,12 @@ export const openFoodFactsService = {
       }
 
       const scoringResult = calculateHealthScore(nutrition);
+      
+      const productName = product.product_name || product.product_name_en || product.product_name_fr || 'Unknown Product';
+      console.log(`[OFF] Product found: ${productName} (Score: ${scoringResult.score})`);
 
       return {
-        productName: product.product_name || product.product_name_en || product.product_name_fr || 'Unknown Product',
+        productName,
         scanData: {
           ingredients,
           allergens,
