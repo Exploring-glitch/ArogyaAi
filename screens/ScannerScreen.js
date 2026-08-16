@@ -565,4 +565,4 @@ const styles = StyleSheet.create({
     fontWeight: FONTS.semibold,
   },
 });
-export default ScannerScreen;
+
