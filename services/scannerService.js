@@ -1,35 +1,6 @@
 import { COLORS } from '../utils/theme';
 import { calculateHealthScore } from '../utils/scoringEngine';
 
-// Common Maggi Rich Tomato Ketchup EAN dataset
-const MAGGI_KETCHUP_MOCK = {
-  productName: 'Maggi Rich Tomato Ketchup',
-  scanData: {
-    ingredients: [
-      { name: 'Water', safety: 'safe', type: 'base' },
-      { name: 'Tomato Paste (28.1%)', safety: 'safe', type: 'vegetable extract' },
-      { name: 'Refined Sugar', safety: 'danger', type: 'sweetener' },
-      { name: 'Iodised Salt', safety: 'warning', type: 'sodium' },
-      { name: 'Glacial Acetic Acid (E260)', safety: 'safe', type: 'acidity regulator' },
-      { name: 'Thickeners (E1422, E415)', safety: 'warning', type: 'stabilizers' },
-      { name: 'Preservative (E211)', safety: 'danger', type: 'chemical preservative' },
-      { name: 'Onion & Garlic Powder', safety: 'safe', type: 'natural seasoning' }
-    ],
-    allergens: [],
-    additives: 2,
-    nutrition: {
-      calories: '120 kcal',
-      protein: '0.8 g',
-      carbohydrates: '29.2 g',
-      sugar: '28.5 g',
-      fat: '0 g',
-      saturatedFat: '0 g',
-      fibre: '0 g',
-      sodium: '950 mg'
-    }
-  }
-};
-
 // Mock database representing scan outputs with raw nutrition facts
 const MOCK_PRODUCTS = {
   barcode: {
@@ -155,12 +126,7 @@ const MOCK_PRODUCTS = {
           sodium: '1160 mg'
         }
       }
-    },
-    // Maggi Tomato Ketchup packaging size mappings
-    '8901058001198': MAGGI_KETCHUP_MOCK, // 485g
-    '8901058014044': MAGGI_KETCHUP_MOCK, // 960g
-    '8901058001204': MAGGI_KETCHUP_MOCK, // 190g
-    '8901058016222': MAGGI_KETCHUP_MOCK  // 75g
+    }
   },
   label: {
     orange_juice: {

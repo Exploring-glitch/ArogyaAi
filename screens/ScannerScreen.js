@@ -90,6 +90,7 @@ export default function ScannerScreen({ navigation }) {
       }
 
       console.log(`[NAVIGATION] Opening Product Analysis: ${result.productName}`);
+      setFlashOn(false);
       navigation.navigate('ProductAnalysis', {
         productName: result.productName,
         scanData: result.scanData
@@ -137,6 +138,7 @@ export default function ScannerScreen({ navigation }) {
       }
       
       console.log(`[NAVIGATION] Opening Product Analysis: ${result.productName}`);
+      setFlashOn(false);
       navigation.navigate('ProductAnalysis', {
         productName: result.productName,
         scanData: result.scanData
