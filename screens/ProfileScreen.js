@@ -25,7 +25,7 @@ export default function ProfileScreen() {
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>AS</Text>
         </View>
-        <Text style={styles.profileName}>Aarav Sharma</Text>
+        <Text style={styles.profileName}>Sreeja Dey</Text>
         <Text style={styles.profileMeta}>Dietary Profile: Active</Text>
       </View>
 
@@ -90,7 +90,7 @@ export default function ProfileScreen() {
           />
         </View>
       </View>
-      
+
       <View style={styles.settingsFooter}>
         <Text style={styles.footerText}>ArogyaAi Food Database v1.0.2</Text>
       </View>
