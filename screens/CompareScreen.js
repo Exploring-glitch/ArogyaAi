@@ -3,24 +3,46 @@ import { StyleSheet, Text, View, ScrollView } from 'react-native';
 import { COLORS, FONTS, SPACING, SHADOWS } from '../utils/theme';
 import CustomButton from '../components/CustomButton';
 
+// Parse numeric values from unit strings (e.g. "12.8 g" -> 12.8)
+const parseNumberVal = (val) => {
+  if (val === undefined || val === null) return 0;
+  if (typeof val === 'number') return val;
+  const num = parseFloat(val.toString().replace(/[^\d.]/g, ''));
+  return isNaN(num) ? 0 : num;
+};
+
+// Compare two values and return which product is healthier ('A' or 'B', or null for tie)
+const getWinner = (valA, valB, lowerIsBetter = false) => {
+  const numA = parseNumberVal(valA);
+  const numB = parseNumberVal(valB);
+  
+  if (numA === numB) return null;
+  if (lowerIsBetter) {
+    return numA < numB ? 'A' : 'B';
+  }
+  return numA > numB ? 'A' : 'B';
+};
+
 export default function CompareScreen({ route, navigation }) {
-  // Extract custom comparison parameters passed from routing
   const { productA, productB } = route.params || {};
 
-  // Safe fallback definitions if no params are passed
+  // Setup visual templates for fallback if no parameter navigation occurred
   const prodA = productA || {
     name: 'Natural OJ',
     score: 88,
     grade: 'A',
     color: COLORS.success,
     emoji: '🍊',
+    price: '₹120',
     nutrition: {
-      sugar: '8.4 g',
-      protein: '0.7 g',
-      sodium: '2 mg',
-      fibre: '0.2 g',
       calories: '45 kcal',
+      protein: '0.7 g',
+      carbohydrates: '10.4 g',
+      sugar: '8.4 g',
+      fat: '0.2 g',
       saturatedFat: '0 g',
+      fibre: '0.2 g',
+      sodium: '2 mg'
     }
   };
 
@@ -30,18 +52,20 @@ export default function CompareScreen({ route, navigation }) {
     grade: 'E',
     color: COLORS.danger,
     emoji: '🥤',
+    price: '₹40',
     nutrition: {
-      sugar: '36.5 g',
-      protein: '0.1 g',
-      sodium: '180 mg',
-      fibre: '0 g',
       calories: '150 kcal',
+      protein: '0.1 g',
+      carbohydrates: '36.5 g',
+      sugar: '36.5 g',
+      fat: '0 g',
       saturatedFat: '0 g',
+      fibre: '0 g',
+      sodium: '180 mg'
     }
   };
 
   const navigateToAnalysis = (productData) => {
-    // Navigate back to details analysis dashboard for selected item
     navigation.navigate('ProductAnalysis', {
       productName: productData.name,
       scanData: productData.scanData || {
@@ -60,12 +84,51 @@ export default function CompareScreen({ route, navigation }) {
     });
   };
 
+  // 1. Determine Win Metrics for Goal Card
+  const scoreWinner = getWinner(prodA.score, prodB.score, false);
+  const betterProduct = scoreWinner === 'A' ? prodA : prodB;
+  const otherProduct = scoreWinner === 'A' ? prodB : prodA;
+  
+  const scoreDiff = Math.abs(prodA.score - prodB.score);
+  const sugarDiff = Math.abs(parseNumberVal(prodA.nutrition.sugar) - parseNumberVal(prodB.nutrition.sugar)).toFixed(1);
+  const fibreDiff = Math.abs(parseNumberVal(prodA.nutrition.fibre) - parseNumberVal(prodB.nutrition.fibre)).toFixed(1);
+
+  let goalVerdictExplanation = '';
+  if (scoreDiff === 0) {
+    goalVerdictExplanation = `Both products are nutritionally equivalent. We suggest reviewing the ingredients breakdown to verify chemical preservatives.`;
+  } else {
+    goalVerdictExplanation = `${betterProduct.name} is the better choice for your goal. It scores ${scoreDiff} points higher, with ${sugarDiff}g less sugar and ${fibreDiff}g more dietary fibre compared to ${otherProduct.name}.`;
+  }
+
+  // Helper row component to compare parameters
+  const ComparisonRow = ({ label, valA, valB, lowerIsBetter = false }) => {
+    const winner = getWinner(valA, valB, lowerIsBetter);
+    
+    return (
+      <View style={styles.tableRow}>
+        <Text style={styles.tableLabel}>{label}</Text>
+        <Text style={[
+          styles.tableValLeft,
+          winner === 'A' && styles.winningVal
+        ]}>
+          {valA} {winner === 'A' ? '✓' : ''}
+        </Text>
+        <Text style={[
+          styles.tableValRight,
+          winner === 'B' && styles.winningVal
+        ]}>
+          {valB} {winner === 'B' ? '✓' : ''}
+        </Text>
+      </View>
+    );
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.header}>Product Comparison</Text>
       <Text style={styles.subheader}>Analyze and compare two food alternatives side-by-side to make the healthier decision.</Text>
 
-      {/* Comparison Grid header */}
+      {/* Grid Summary Headers */}
       <View style={styles.comparisonGrid}>
         {/* Product A */}
         <View style={[styles.column, styles.leftColumn]}>
@@ -90,58 +153,28 @@ export default function CompareScreen({ route, navigation }) {
         </View>
       </View>
 
-      {/* Attributes Comparison Table */}
+      {/* Comparisons Checklist Card */}
       <View style={styles.tableCard}>
         <Text style={styles.tableTitle}>Nutritional Details Comparison</Text>
         
-        {/* Row 1: Score */}
-        <View style={styles.tableRow}>
-          <Text style={styles.tableLabel}>Score</Text>
-          <Text style={[styles.tableValLeft, { color: prodA.color, fontWeight: FONTS.bold }]}>
-            {prodA.score}/100
-          </Text>
-          <Text style={[styles.tableValRight, { color: prodB.color, fontWeight: FONTS.bold }]}>
-            {prodB.score}/100
-          </Text>
-        </View>
-
-        {/* Row 2: Sugar */}
-        <View style={styles.tableRow}>
-          <Text style={styles.tableLabel}>Sugar</Text>
-          <Text style={styles.tableValLeft}>{prodA.nutrition.sugar || '0 g'}</Text>
-          <Text style={styles.tableValRight}>{prodB.nutrition.sugar || '0 g'}</Text>
-        </View>
-
-        {/* Row 3: Protein */}
-        <View style={styles.tableRow}>
-          <Text style={styles.tableLabel}>Protein</Text>
-          <Text style={styles.tableValLeft}>{prodA.nutrition.protein || '0 g'}</Text>
-          <Text style={styles.tableValRight}>{prodB.nutrition.protein || '0 g'}</Text>
-        </View>
-
-        {/* Row 4: Sodium */}
-        <View style={styles.tableLabelRow}>
-          <Text style={styles.tableLabel}>Sodium</Text>
-          <Text style={styles.tableValLeft}>{prodA.nutrition.sodium || '0 mg'}</Text>
-          <Text style={styles.tableValRight}>{prodB.nutrition.sodium || '0 mg'}</Text>
-        </View>
-
-        {/* Row 5: Calories */}
-        <View style={styles.tableRow}>
-          <Text style={styles.tableLabel}>Calories</Text>
-          <Text style={styles.tableValLeft}>{prodA.nutrition.calories || '0 kcal'}</Text>
-          <Text style={styles.tableValRight}>{prodB.nutrition.calories || '0 kcal'}</Text>
-        </View>
-
-        {/* Row 6: Saturated Fat */}
-        <View style={styles.tableRow}>
-          <Text style={styles.tableLabel}>Sat. Fat</Text>
-          <Text style={styles.tableValLeft}>{prodA.nutrition.saturatedFat || '0 g'}</Text>
-          <Text style={styles.tableValRight}>{prodB.nutrition.saturatedFat || '0 g'}</Text>
-        </View>
+        <ComparisonRow label="Health Score" valA={`${prodA.score}/100`} valB={`${prodB.score}/100`} lowerIsBetter={false} />
+        <ComparisonRow label="Calories" valA={prodA.nutrition.calories || '0 kcal'} valB={prodB.nutrition.calories || '0 kcal'} lowerIsBetter={true} />
+        <ComparisonRow label="Protein" valA={prodA.nutrition.protein || '0 g'} valB={prodB.nutrition.protein || '0 g'} lowerIsBetter={false} />
+        <ComparisonRow label="Sugar" valA={prodA.nutrition.sugar || '0 g'} valB={prodB.nutrition.sugar || '0 g'} lowerIsBetter={true} />
+        <ComparisonRow label="Fat" valA={prodA.nutrition.fat || '0 g'} valB={prodB.nutrition.fat || '0 g'} lowerIsBetter={true} />
+        <ComparisonRow label="Sat. Fat" valA={prodA.nutrition.saturatedFat || '0 g'} valB={prodB.nutrition.saturatedFat || '0 g'} lowerIsBetter={true} />
+        <ComparisonRow label="Fibre" valA={prodA.nutrition.fibre || '0 g'} valB={prodB.nutrition.fibre || '0 g'} lowerIsBetter={false} />
+        <ComparisonRow label="Sodium" valA={prodA.nutrition.sodium || '0 mg'} valB={prodB.nutrition.sodium || '0 mg'} lowerIsBetter={true} />
+        <ComparisonRow label="Price" valA={prodA.price || '—'} valB={prodB.price || '—'} lowerIsBetter={true} />
       </View>
 
-      {/* Comparison Actions */}
+      {/* Better Choice for Your Goal Section */}
+      <View style={styles.verdictCard}>
+        <Text style={styles.verdictTitle}>🏆 Better Choice for Your Goal</Text>
+        <Text style={styles.verdictBody}>{goalVerdictExplanation}</Text>
+      </View>
+
+      {/* Actions */}
       <View style={styles.actionContainer}>
         <CustomButton
           title={`Analyze ${prodA.name} Ingredients`}
@@ -261,13 +294,6 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
     alignItems: 'center',
   },
-  tableLabelRow: {
-    flexDirection: 'row',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    alignItems: 'center',
-  },
   tableLabel: {
     width: 90,
     fontSize: 12,
@@ -289,6 +315,30 @@ const styles = StyleSheet.create({
     fontWeight: FONTS.medium,
     color: COLORS.text,
     paddingRight: SPACING.xs,
+  },
+  winningVal: {
+    color: COLORS.success,
+    fontWeight: FONTS.bold,
+  },
+  verdictCard: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 16,
+    padding: SPACING.md,
+    marginBottom: SPACING.lg,
+    ...SHADOWS.subtle,
+  },
+  verdictTitle: {
+    fontSize: 14,
+    fontWeight: FONTS.bold,
+    color: COLORS.primary,
+    marginBottom: 4,
+  },
+  verdictBody: {
+    fontSize: 12,
+    color: '#065F46',
+    lineHeight: 18,
   },
   actionContainer: {
     marginTop: SPACING.xs,
