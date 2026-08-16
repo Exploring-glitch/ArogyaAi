@@ -1,244 +1,421 @@
-import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { StyleSheet, Text, View, TouchableOpacity, Animated, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { COLORS, FONTS, SPACING, SHADOWS } from '../utils/theme';
+import { scannerService } from '../services/scannerService';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 export default function ScannerScreen({ navigation }) {
-  const simulateScan = (productName, scanData) => {
-    navigation.navigate('ProductAnalysis', { productName, scanData });
+  const [scanMode, setScanMode] = useState('barcode'); // 'barcode' or 'label'
+  const [flashOn, setFlashOn] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Animation values
+  const laserTranslateY = useRef(new Animated.Value(0)).current;
+
+  // Change modes with animation
+  const handleModeChange = (mode) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setScanMode(mode);
+  };
+
+  // Start laser loop animation
+  useEffect(() => {
+    laserTranslateY.setValue(0);
+    
+    // Viewfinder dimensions: Barcode height is 110, Label height is 240
+    const endVal = scanMode === 'barcode' ? 95 : 225;
+
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(laserTranslateY, {
+          toValue: endVal,
+          duration: 1500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(laserTranslateY, {
+          toValue: 5,
+          duration: 1500,
+          useNativeDriver: true,
+        })
+      ])
+    );
+    
+    anim.start();
+    return () => anim.stop();
+  }, [scanMode]);
+
+  const triggerScanResult = async (type, payload) => {
+    setLoading(true);
+    try {
+      let result;
+      if (type === 'barcode') {
+        result = await scannerService.scanBarcode(payload);
+      } else {
+        result = await scannerService.scanLabel(payload);
+      }
+      navigation.navigate('ProductAnalysis', {
+        productName: result.productName,
+        scanData: result.scanData
+      });
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePickFromGallery = () => {
+    if (scanMode === 'barcode') {
+      triggerScanResult('barcode', '8901207034123'); // Simulate Cracker barcode scan
+    } else {
+      triggerScanResult('label', 'orange_juice'); // Simulate Orange juice label scan
+    }
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.header}>AI Scanner Simulator</Text>
-      <Text style={styles.subheader}>Select a mock product label to simulate a real-time scanner analysis.</Text>
+    <View style={styles.container}>
+      {/* Top Camera Controls bar */}
+      <View style={styles.controlsBar}>
+        <TouchableOpacity
+          style={styles.controlBtn}
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.controlBtnText}>✕ Close</Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={[styles.controlBtn, flashOn && styles.controlBtnActive]}
+          onPress={() => setFlashOn(!flashOn)}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.controlBtnText, flashOn && styles.controlBtnTextActive]}>
+            {flashOn ? '⚡ Flash ON' : '⚡ Flash OFF'}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-      {/* Viewfinder Simulator */}
-      <View style={styles.viewfinderContainer}>
-        <View style={styles.viewfinder}>
+      {/* Mode Tabs */}
+      <View style={styles.modeTabsContainer}>
+        <View style={styles.modeTabs}>
+          <TouchableOpacity
+            style={[styles.modeTab, scanMode === 'barcode' && styles.modeTabActive]}
+            onPress={() => handleModeChange('barcode')}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.modeTabText, scanMode === 'barcode' && styles.modeTabTextActive]}>
+              Barcode Scan
+            </Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[styles.modeTab, scanMode === 'label' && styles.modeTabActive]}
+            onPress={() => handleModeChange('label')}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.modeTabText, scanMode === 'label' && styles.modeTabTextActive]}>
+              Food Label OCR
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Scanning Viewfinder Frame Area */}
+      <View style={styles.viewfinderWrapper}>
+        <View style={[
+          styles.viewfinder,
+          scanMode === 'barcode' ? styles.viewfinderBarcode : styles.viewfinderLabel
+        ]}>
+          {/* Scanning box corners */}
           <View style={styles.cornerTopLeft} />
           <View style={styles.cornerTopRight} />
           <View style={styles.cornerBottomLeft} />
           <View style={styles.cornerBottomRight} />
-          <View style={styles.scanLine} />
-          <Text style={styles.scanText}>📸 CAMERA SIMULATED VIEW</Text>
+
+          {/* Red line indicator for Barcode */}
+          {scanMode === 'barcode' && <View style={styles.barcodeCenterLine} />}
+          
+          <Animated.View style={[
+            styles.laserLine,
+            scanMode === 'barcode' ? styles.laserRed : styles.laserGreen,
+            { transform: [{ translateY: laserTranslateY }] }
+          ]} />
         </View>
+
+        <Text style={styles.instructionText}>
+          {scanMode === 'barcode'
+            ? 'Align barcode inside the frame to scan'
+            : 'Position ingredients label text within the frame'}
+        </Text>
       </View>
 
-      <Text style={styles.sectionTitle}>Simulate Scan Trigger</Text>
-      
-      <TouchableOpacity
-        style={styles.simulateCard}
-        onPress={() => simulateScan('Natural Orange Juice', {
-          score: 88,
-          healthGrade: 'A',
-          color: COLORS.success,
-          ingredients: [
-            { name: 'Water', safety: 'safe', type: 'base' },
-            { name: 'Orange Juice Concentrate', safety: 'safe', type: 'natural' },
-            { name: 'Ascorbic Acid (Vitamin C)', safety: 'safe', type: 'vitamin' },
-            { name: 'Citric Acid', safety: 'safe', type: 'acidity regulator' },
-            { name: 'Natural Orange Flavor', safety: 'safe', type: 'flavor' }
-          ],
-          additives: 0,
-          notes: 'High in Vitamin C. No added sugar or artificial sweeteners.'
-        })}
-        activeOpacity={0.7}
-      >
-        <Text style={styles.simulateIcon}>🍊</Text>
-        <View style={styles.simulateInfo}>
-          <Text style={styles.simulateName}>Natural Orange Juice</Text>
-          <Text style={styles.simulateDesc}>Healthy natural juice label</Text>
+      {/* Interactive Mock simulation drawer at bottom */}
+      <View style={styles.bottomSection}>
+        <Text style={styles.simulationHeader}>Simulate Detection Triggers</Text>
+        
+        <View style={styles.simulationActions}>
+          {scanMode === 'barcode' ? (
+            <>
+              <TouchableOpacity
+                style={styles.simBtn}
+                onPress={() => triggerScanResult('barcode', '8901030922633')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.simBtnText}>Scan Granola</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.simBtn}
+                onPress={() => triggerScanResult('barcode', '8901207034123')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.simBtnText}>Scan Cracker</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.simBtn}
+                onPress={() => triggerScanResult('barcode', '8901452908765')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.simBtnText}>Scan Wafers</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={styles.simBtn}
+                onPress={() => triggerScanResult('label', 'orange_juice')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.simBtnText}>Scan Orange Juice</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.simBtn}
+                onPress={() => triggerScanResult('label', 'potato_chips')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.simBtnText}>Scan Potato Chips</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.simBtn}
+                onPress={() => triggerScanResult('label', 'instant_noodles')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.simBtnText}>Scan Noodles</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
-        <Text style={styles.arrow}>→</Text>
-      </TouchableOpacity>
 
-      <TouchableOpacity
-        style={styles.simulateCard}
-        onPress={() => simulateScan('Crunchy Potato Chips', {
-          score: 42,
-          healthGrade: 'D',
-          color: COLORS.danger,
-          ingredients: [
-            { name: 'Potatoes', safety: 'safe', type: 'base' },
-            { name: 'Vegetable Oil', safety: 'warning', type: 'fat' },
-            { name: 'Monosodium Glutamate (E621)', safety: 'danger', type: 'flavor enhancer' },
-            { name: 'Sodium Benzoate (E211)', safety: 'danger', type: 'preservative' },
-            { name: 'Salt', safety: 'warning', type: 'sodium' }
-          ],
-          additives: 2,
-          notes: 'High in saturated fats and sodium. Contains flavor enhancers.'
-        })}
-        activeOpacity={0.7}
-      >
-        <Text style={styles.simulateIcon}>🥔</Text>
-        <View style={styles.simulateInfo}>
-          <Text style={styles.simulateName}>Crunchy Potato Chips</Text>
-          <Text style={styles.simulateDesc}>High sodium and preservatives</Text>
-        </View>
-        <Text style={styles.arrow}>→</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.simulateCard}
-        onPress={() => simulateScan('Spicy Instant Noodles', {
-          score: 28,
-          healthGrade: 'E',
-          color: COLORS.danger,
-          ingredients: [
-            { name: 'Wheat Flour', safety: 'safe', type: 'base' },
-            { name: 'Palm Oil', safety: 'warning', type: 'fat' },
-            { name: 'Tartrazine (E102)', safety: 'danger', type: 'artificial color' },
-            { name: 'MSG (E621)', safety: 'danger', type: 'flavor enhancer' },
-            { name: 'Potassium Carbonate', safety: 'warning', type: 'additive' },
-            { name: 'Sodium Triphosphate', safety: 'warning', type: 'stabilizer' }
-          ],
-          additives: 4,
-          notes: 'Highly processed. Contains artificial coloring agents and multiple synthetic additives.'
-        })}
-        activeOpacity={0.7}
-      >
-        <Text style={styles.simulateIcon}>🍜</Text>
-        <View style={styles.simulateInfo}>
-          <Text style={styles.simulateName}>Spicy Instant Noodles</Text>
-          <Text style={styles.simulateDesc}>Multiple chemical additives</Text>
-        </View>
-        <Text style={styles.arrow}>→</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <TouchableOpacity
+          style={styles.galleryBtn}
+          onPress={handlePickFromGallery}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.galleryBtnText}>🖼️ Choose image from gallery</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  content: {
-    padding: SPACING.md,
-    paddingBottom: SPACING.xl,
-  },
-  header: {
-    fontSize: 22,
-    fontWeight: FONTS.bold,
-    color: COLORS.text,
-    marginBottom: 4,
-  },
-  subheader: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.md,
-    lineHeight: 18,
-  },
-  viewfinderContainer: {
-    alignItems: 'center',
-    marginBottom: SPACING.lg,
-  },
-  viewfinder: {
-    width: '100%',
-    height: 180,
     backgroundColor: '#0F172A',
-    borderRadius: 20,
-    position: 'relative',
+  },
+  controlsBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.sm,
+    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+  },
+  controlBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  controlBtnActive: {
+    backgroundColor: '#FEF3C7',
+  },
+  controlBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: FONTS.semibold,
+  },
+  controlBtnTextActive: {
+    color: '#D97706',
+  },
+  modeTabsContainer: {
+    alignItems: 'center',
+    marginVertical: SPACING.sm,
+  },
+  modeTabs: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 12,
+    padding: 2,
+    width: '85%',
+  },
+  modeTab: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 10,
+  },
+  modeTabActive: {
+    backgroundColor: COLORS.primary,
+  },
+  modeTabText: {
+    color: '#94A3B8',
+    fontSize: 13,
+    fontWeight: FONTS.semibold,
+  },
+  modeTabTextActive: {
+    color: '#FFFFFF',
+    fontWeight: FONTS.bold,
+  },
+  viewfinderWrapper: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  viewfinder: {
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 16,
+    position: 'relative',
     overflow: 'hidden',
+  },
+  viewfinderBarcode: {
+    width: '85%',
+    height: 110,
+  },
+  viewfinderLabel: {
+    width: '80%',
+    height: 240,
   },
   cornerTopLeft: {
     position: 'absolute',
-    top: 20,
-    left: 20,
-    width: 24,
-    height: 24,
+    top: 0,
+    left: 0,
+    width: 20,
+    height: 20,
     borderTopWidth: 3,
     borderLeftWidth: 3,
     borderColor: COLORS.primary,
   },
   cornerTopRight: {
     position: 'absolute',
-    top: 20,
-    right: 20,
-    width: 24,
-    height: 24,
+    top: 0,
+    right: 0,
+    width: 20,
+    height: 20,
     borderTopWidth: 3,
     borderRightWidth: 3,
     borderColor: COLORS.primary,
   },
   cornerBottomLeft: {
     position: 'absolute',
-    bottom: 20,
-    left: 20,
-    width: 24,
-    height: 24,
+    bottom: 0,
+    left: 0,
+    width: 20,
+    height: 20,
     borderBottomWidth: 3,
     borderLeftWidth: 3,
     borderColor: COLORS.primary,
   },
   cornerBottomRight: {
     position: 'absolute',
-    bottom: 20,
-    right: 20,
-    width: 24,
-    height: 24,
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
     borderBottomWidth: 3,
     borderRightWidth: 3,
     borderColor: COLORS.primary,
   },
-  scanLine: {
-    width: '85%',
-    height: 2,
-    backgroundColor: COLORS.secondary,
+  barcodeCenterLine: {
     position: 'absolute',
     top: '50%',
-    shadowColor: COLORS.secondary,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 6,
-    elevation: 3,
+    left: '5%',
+    right: '5%',
+    height: 1.5,
+    backgroundColor: '#EF4444',
+    opacity: 0.6,
   },
-  scanText: {
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: FONTS.bold,
-    letterSpacing: 2,
-    marginTop: 40,
+  laserLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 3,
   },
-  sectionTitle: {
-    fontSize: 16,
+  laserRed: {
+    backgroundColor: '#EF4444',
+    shadowColor: '#EF4444',
+  },
+  laserGreen: {
+    backgroundColor: COLORS.success,
+    shadowColor: COLORS.success,
+  },
+  instructionText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: FONTS.medium,
+    marginTop: SPACING.md,
+    textAlign: 'center',
+    paddingHorizontal: SPACING.lg,
+  },
+  bottomSection: {
+    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.lg,
+  },
+  simulationHeader: {
+    color: '#FFFFFF',
+    fontSize: 13,
     fontWeight: FONTS.bold,
-    color: COLORS.text,
+    textAlign: 'center',
     marginBottom: SPACING.sm,
   },
-  simulateCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
-    padding: SPACING.md,
+  simulationActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 6,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.subtle,
+    justifyContent: 'space-between',
+    marginBottom: SPACING.md,
   },
-  simulateIcon: {
-    fontSize: 28,
-    marginRight: SPACING.md,
-  },
-  simulateInfo: {
+  simBtn: {
     flex: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginHorizontal: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.05)',
   },
-  simulateName: {
-    fontSize: 15,
+  simBtnText: {
+    color: '#E2E8F0',
+    fontSize: 11,
     fontWeight: FONTS.bold,
-    color: COLORS.text,
-    marginBottom: 2,
   },
-  simulateDesc: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
+  galleryBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: SPACING.xs,
   },
-  arrow: {
-    fontSize: 18,
-    color: COLORS.textSecondary,
-    fontWeight: FONTS.bold,
+  galleryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: FONTS.semibold,
   },
 });
