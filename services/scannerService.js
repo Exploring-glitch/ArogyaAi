@@ -1,14 +1,12 @@
 import { COLORS } from '../utils/theme';
+import { calculateHealthScore } from '../utils/scoringEngine';
 
-// Mock database representing scan outputs
+// Mock database representing scan outputs with raw nutrition facts
 const MOCK_PRODUCTS = {
   barcode: {
     '8901030922633': {
       productName: 'Premium Almond Crunchy Granola',
       scanData: {
-        score: 90,
-        healthGrade: 'A',
-        color: COLORS.success,
         ingredients: [
           { name: 'Rolled Oats', safety: 'safe', type: 'grain' },
           { name: 'Sliced Almonds', safety: 'safe', type: 'nut' },
@@ -16,16 +14,23 @@ const MOCK_PRODUCTS = {
           { name: 'Pumpkin Seeds', safety: 'safe', type: 'seed' },
           { name: 'Ground Cinnamon', safety: 'safe', type: 'spice' }
         ],
+        allergens: ['Nuts', 'Gluten'],
         additives: 0,
-        notes: 'Excellent high-fiber granola. Natural sweetening agents only.'
+        nutrition: {
+          calories: '380 kcal',
+          protein: '10.5 g',
+          carbohydrates: '58 g',
+          sugar: '4.2 g',
+          fat: '12 g',
+          saturatedFat: '1.1 g',
+          fibre: '8.5 g',
+          sodium: '20 mg'
+        }
       }
     },
     '8901207034123': {
       productName: 'Salty Cheese Cracker Snaps',
       scanData: {
-        score: 52,
-        healthGrade: 'C',
-        color: COLORS.warning,
         ingredients: [
           { name: 'Wheat Flour', safety: 'safe', type: 'base' },
           { name: 'Palm Oil', safety: 'warning', type: 'fat' },
@@ -33,16 +38,23 @@ const MOCK_PRODUCTS = {
           { name: 'Cheddar Cheese Powder', safety: 'safe', type: 'flavor' },
           { name: 'Sodium Bicarbonate', safety: 'safe', type: 'leavening agent' }
         ],
+        allergens: ['Gluten', 'Milk'],
         additives: 1,
-        notes: 'Moderate nutritional score. High sodium content. Consume in moderation.'
+        nutrition: {
+          calories: '460 kcal',
+          protein: '7.0 g',
+          carbohydrates: '62 g',
+          sugar: '6.5 g',
+          fat: '18 g',
+          saturatedFat: '5.5 g',
+          fibre: '2.1 g',
+          sodium: '840 mg'
+        }
       }
     },
     '8901452908765': {
       productName: 'Glazed Vanilla Custard Wafers',
       scanData: {
-        score: 19,
-        healthGrade: 'E',
-        color: COLORS.danger,
         ingredients: [
           { name: 'Wheat Flour', safety: 'safe', type: 'base' },
           { name: 'Refined Sugar', safety: 'danger', type: 'sweetener' },
@@ -51,8 +63,18 @@ const MOCK_PRODUCTS = {
           { name: 'Sodium Benzoate (E211)', safety: 'danger', type: 'preservative' },
           { name: 'Artificial Vanilla Flavor', safety: 'warning', type: 'flavoring' }
         ],
+        allergens: ['Gluten', 'Soy'],
         additives: 3,
-        notes: 'High concentration of trans fats, refined sugar, and synthetic additives. Avoid frequent intake.'
+        nutrition: {
+          calories: '520 kcal',
+          protein: '4.5 g',
+          carbohydrates: '68 g',
+          sugar: '34.0 g',
+          fat: '24 g',
+          saturatedFat: '12.0 g',
+          fibre: '0.8 g',
+          sodium: '320 mg'
+        }
       }
     }
   },
@@ -60,9 +82,6 @@ const MOCK_PRODUCTS = {
     orange_juice: {
       productName: 'Natural Orange Juice',
       scanData: {
-        score: 88,
-        healthGrade: 'A',
-        color: COLORS.success,
         ingredients: [
           { name: 'Water', safety: 'safe', type: 'base' },
           { name: 'Orange Juice Concentrate', safety: 'safe', type: 'natural' },
@@ -70,16 +89,23 @@ const MOCK_PRODUCTS = {
           { name: 'Citric Acid', safety: 'safe', type: 'acidity regulator' },
           { name: 'Natural Orange Flavor', safety: 'safe', type: 'flavor' }
         ],
+        allergens: [],
         additives: 0,
-        notes: 'High in Vitamin C. No added sugar or artificial sweeteners.'
+        nutrition: {
+          calories: '45 kcal',
+          protein: '0.7 g',
+          carbohydrates: '10.4 g',
+          sugar: '8.4 g',
+          fat: '0.2 g',
+          saturatedFat: '0 g',
+          fibre: '0.2 g',
+          sodium: '2 mg'
+        }
       }
     },
     potato_chips: {
       productName: 'Crunchy Potato Chips',
       scanData: {
-        score: 42,
-        healthGrade: 'D',
-        color: COLORS.danger,
         ingredients: [
           { name: 'Potatoes', safety: 'safe', type: 'base' },
           { name: 'Vegetable Oil', safety: 'warning', type: 'fat' },
@@ -87,16 +113,23 @@ const MOCK_PRODUCTS = {
           { name: 'Sodium Benzoate (E211)', safety: 'danger', type: 'preservative' },
           { name: 'Salt', safety: 'warning', type: 'sodium' }
         ],
+        allergens: [],
         additives: 2,
-        notes: 'High in saturated fats and sodium. Contains flavor enhancers.'
+        nutrition: {
+          calories: '536 kcal',
+          protein: '7 g',
+          carbohydrates: '53 g',
+          sugar: '1.2 g',
+          fat: '35 g',
+          saturatedFat: '11 g',
+          fibre: '4.8 g',
+          sodium: '520 mg'
+        }
       }
     },
     instant_noodles: {
       productName: 'Spicy Instant Noodles',
       scanData: {
-        score: 28,
-        healthGrade: 'E',
-        color: COLORS.danger,
         ingredients: [
           { name: 'Wheat Flour', safety: 'safe', type: 'base' },
           { name: 'Palm Oil', safety: 'warning', type: 'fat' },
@@ -105,8 +138,18 @@ const MOCK_PRODUCTS = {
           { name: 'Potassium Carbonate', safety: 'warning', type: 'additive' },
           { name: 'Sodium Triphosphate', safety: 'warning', type: 'stabilizer' }
         ],
+        allergens: ['Gluten'],
         additives: 4,
-        notes: 'Highly processed. Contains artificial coloring agents and multiple synthetic additives.'
+        nutrition: {
+          calories: '420 kcal',
+          protein: '8.5 g',
+          carbohydrates: '59 g',
+          sugar: '3.5 g',
+          fat: '16 g',
+          saturatedFat: '8 g',
+          fibre: '1.2 g',
+          sodium: '1160 mg'
+        }
       }
     }
   }
@@ -114,7 +157,6 @@ const MOCK_PRODUCTS = {
 
 /**
  * Service mock interface to simulate processing food barcodes and label details.
- * Later, this file will contain the actual OCR image capture calls or Barcode scanning events.
  */
 export const scannerService = {
   /**
@@ -122,27 +164,44 @@ export const scannerService = {
    * @param {string} code - Barcode numerical string.
    */
   scanBarcode: (code) => {
-    return new Promise((resolve, reject) => {
-      // Simulate slight network delay
+    return new Promise((resolve) => {
       setTimeout(() => {
         const product = MOCK_PRODUCTS.barcode[code];
         if (product) {
-          resolve(product);
+          // Dynamic calculation injection
+          const scoringResult = calculateHealthScore(product.scanData.nutrition);
+          resolve({
+            productName: product.productName,
+            scanData: {
+              ...product.scanData,
+              ...scoringResult
+            }
+          });
         } else {
-          // Default fallback product if scanned code isn't in mock database
+          // Default fallback product with score calculations
+          const fallbackNutrition = {
+            calories: '280 kcal',
+            protein: '5.2 g',
+            carbohydrates: '42 g',
+            sugar: '14.5 g',
+            fat: '8.0 g',
+            saturatedFat: '3.2 g',
+            fibre: '2.5 g',
+            sodium: '320 mg'
+          };
+          const scoringResult = calculateHealthScore(fallbackNutrition);
           resolve({
             productName: 'Generic Scanned Product',
             scanData: {
-              score: 65,
-              healthGrade: 'C',
-              color: COLORS.warning,
               ingredients: [
                 { name: 'Main Ingredient', safety: 'safe', type: 'base' },
                 { name: 'Added Sugar', safety: 'warning', type: 'sweetener' },
                 { name: 'Generic Flavoring', safety: 'safe', type: 'flavor' }
               ],
+              allergens: [],
               additives: 1,
-              notes: 'Barcode parsed. Standard safety report loaded with moderate additive alerts.'
+              nutrition: fallbackNutrition,
+              ...scoringResult
             }
           });
         }
@@ -158,12 +217,17 @@ export const scannerService = {
     return new Promise((resolve) => {
       setTimeout(() => {
         const product = MOCK_PRODUCTS.label[labelKey];
-        if (product) {
-          resolve(product);
-        } else {
-          resolve(MOCK_PRODUCTS.label.potato_chips); // Fallback
-        }
+        const activeProduct = product || MOCK_PRODUCTS.label.potato_chips;
+        const scoringResult = calculateHealthScore(activeProduct.scanData.nutrition);
+        resolve({
+          productName: activeProduct.productName,
+          scanData: {
+            ...activeProduct.scanData,
+            ...scoringResult
+          }
+        });
       }, 500);
     });
   }
 };
+export default scannerService;
