@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Animated, LayoutAnimation, Platform, UIManager, ActivityIndicator, Alert } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useIsFocused } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
 import { COLORS, FONTS, SPACING, SHADOWS } from '../utils/theme';
 import { scannerService } from '../services/scannerService';
 import { openFoodFactsService } from '../services/openFoodFactsService';
@@ -14,6 +15,7 @@ export default function ScannerScreen({ navigation }) {
   const [scanMode, setScanMode] = useState('barcode'); // 'barcode' or 'label'
   const [flashOn, setFlashOn] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('Analyzing Product Details...');
   const [scanned, setScanned] = useState(false);
   const [lastBarcode, setLastBarcode] = useState(null); // Displays scanned barcode temporarily
 
@@ -160,11 +162,108 @@ export default function ScannerScreen({ navigation }) {
     }
   };
 
-  const handlePickFromGallery = () => {
+  const handlePickFromGallery = async () => {
     if (scanMode === 'barcode') {
-      triggerScanResult('barcode', '7622300744611'); // Simulate scanning real Oreo cookies barcode
-    } else {
-      triggerScanResult('label', 'orange_juice'); // Simulate picking orange juice ingredients label
+      triggerScanResult('barcode', '7622300744611'); // Simulate scanning real Oreo cookies barcode (mock)
+      return;
+    }
+
+    // OCR mode - trigger image picker options
+    Alert.alert(
+      "Analyze Food Label",
+      "Capture or choose an ingredients label image:",
+      [
+        {
+          text: "📷 Take Photo",
+          onPress: () => launchRealImagePicker(true)
+        },
+        {
+          text: "🖼️ Choose from Gallery",
+          onPress: () => launchRealImagePicker(false)
+        },
+        {
+          text: "Cancel",
+          style: "cancel"
+        }
+      ]
+    );
+  };
+
+  const launchRealImagePicker = async (useCamera) => {
+    try {
+      let permissionResult;
+      if (useCamera) {
+        permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+      } else {
+        permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      }
+
+      if (!permissionResult.granted) {
+        Alert.alert(
+          "Permission Required", 
+          `ArogyaAi needs access to your ${useCamera ? 'camera' : 'gallery'} to scan food labels.`
+        );
+        return;
+      }
+
+      let pickerResult;
+      if (useCamera) {
+        pickerResult = await ImagePicker.launchCameraAsync({
+          allowsEditing: true,
+          quality: 0.8,
+        });
+      } else {
+        pickerResult = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsEditing: true,
+          quality: 0.8,
+        });
+      }
+
+      if (pickerResult.canceled) {
+        return;
+      }
+
+      const selectedAsset = pickerResult.assets[0];
+      await processImageAnalysis(selectedAsset.uri);
+
+    } catch (pickerErr) {
+      console.error('[PICKER ERROR]', pickerErr.message);
+      Alert.alert("Scanner Error", "Failed to select image.");
+    }
+  };
+
+  const processImageAnalysis = async (imageUri) => {
+    if (loading) return; // Prevent duplicate execution
+
+    setLoading(true);
+    setLoadingMessage("🔍 Reading food label...");
+
+    try {
+      // Brief timeout to let the UI update and display the "Reading food label..." message
+      await new Promise(resolve => setTimeout(resolve, 800));
+
+      setLoadingMessage("🧠 Analyzing nutrition & ingredients...");
+      
+      const result = await scannerService.scanLabelImage(imageUri);
+      
+      console.log(`[NAVIGATION] Opening Product Analysis: ${result.productName}`);
+      setFlashOn(false);
+      
+      navigation.navigate('ProductAnalysis', {
+        productName: result.productName,
+        scanData: result.scanData
+      });
+
+    } catch (analysisErr) {
+      console.error('[IMAGE ANALYSIS ERROR]', analysisErr.message);
+      Alert.alert(
+        "Analysis Failed",
+        "Couldn't read the food label clearly. Please try a clearer photo."
+      );
+    } finally {
+      setLoading(false);
+      setLoadingMessage("Analyzing Product Details..."); // reset state
     }
   };
 
@@ -210,7 +309,7 @@ export default function ScannerScreen({ navigation }) {
       {loading && (
         <View style={styles.loadingOverlay}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingOverlayText}>Analyzing Product Details...</Text>
+          <Text style={styles.loadingOverlayText}>{loadingMessage}</Text>
         </View>
       )}
 
@@ -299,68 +398,18 @@ export default function ScannerScreen({ navigation }) {
         )}
       </View>
 
-      {/* Interactive Mock simulation drawer at bottom */}
+      {/* Action panel at bottom */}
       <View style={styles.bottomSection}>
-        <Text style={styles.simulationHeader}>Simulate Real API Barcode Scans</Text>
-
-        <View style={styles.simulationActions}>
-          {scanMode === 'barcode' ? (
-            <>
-              <TouchableOpacity
-                style={styles.simBtn}
-                onPress={() => triggerScanResult('barcode', '7622300744611')} // Oreo
-                activeOpacity={0.7}
-              >
-                <Text style={styles.simBtnText}>Scan Oreo</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.simBtn}
-                onPress={() => triggerScanResult('barcode', '8901058002317')} // Maggi Noodles
-                activeOpacity={0.7}
-              >
-                <Text style={styles.simBtnText}>Scan Maggi</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.simBtn}
-                onPress={() => triggerScanResult('barcode', '5449000000996')} // Coca-Cola
-                activeOpacity={0.7}
-              >
-                <Text style={styles.simBtnText}>Scan Coke</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <TouchableOpacity
-                style={styles.simBtn}
-                onPress={() => triggerScanResult('label', 'orange_juice')}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.simBtnText}>Scan OJ Label</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.simBtn}
-                onPress={() => triggerScanResult('label', 'potato_chips')}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.simBtnText}>Scan Chips Label</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.simBtn}
-                onPress={() => triggerScanResult('label', 'instant_noodles')}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.simBtnText}>Scan Noodle Label</Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
-
         <TouchableOpacity
           style={styles.galleryBtn}
           onPress={handlePickFromGallery}
           activeOpacity={0.8}
         >
-          <Text style={styles.galleryBtnText}>🖼️ Choose image from gallery</Text>
+          <Text style={styles.galleryBtnText}>
+            {scanMode === 'barcode'
+              ? '🖼️ Choose Barcode Image from Gallery'
+              : '📷 Scan Food Label (Gallery / Camera)'}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -598,33 +647,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.md,
     paddingBottom: SPACING.lg,
-  },
-  simulationHeader: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: FONTS.bold,
-    textAlign: 'center',
-    marginBottom: SPACING.sm,
-  },
-  simulationActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: SPACING.md,
-  },
-  simBtn: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginHorizontal: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  simBtnText: {
-    color: '#E2E8F0',
-    fontSize: 11,
-    fontWeight: FONTS.bold,
   },
   galleryBtn: {
     backgroundColor: 'rgba(255, 255, 255, 0.15)',

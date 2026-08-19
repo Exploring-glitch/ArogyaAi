@@ -6,7 +6,7 @@ function cleanIngredientName(name) {
   return name.trim().replace(/^[*_]+|[*_]+$/g, '');
 }
 
-function classifyIngredientSafety(name) {
+export function classifyIngredientSafety(name) {
   const lower = name.toLowerCase();
   
   const dangerKeywords = [
