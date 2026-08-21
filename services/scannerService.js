@@ -87,7 +87,7 @@ export const scannerService = {
     const type = match ? `image/${match[1]}` : 'image';
 
     formData.append('image', {
-      uri: Platform.OS === 'android' ? imageUri : imageUri.replace('file://', ''),
+      uri: imageUri,
       name: filename || 'label.jpg',
       type: type || 'image/jpeg'
     });
@@ -131,7 +131,8 @@ export const scannerService = {
       fibre: geminiData.nutrition?.fibre !== null && geminiData.nutrition?.fibre !== undefined
         ? `${geminiData.nutrition.fibre} g` : '0 g',
       sodium: geminiData.nutrition?.sodium !== null && geminiData.nutrition?.sodium !== undefined
-        ? `${geminiData.nutrition.sodium} mg` : '0 mg'
+        ? (geminiData.nutrition.sodium < 5 ? `${geminiData.nutrition.sodium} g` : `${geminiData.nutrition.sodium} mg`)
+        : '0 mg'
     };
 
     // 3. Clean and classify ingredients using existing rule parser

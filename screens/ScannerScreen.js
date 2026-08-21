@@ -220,11 +220,14 @@ export default function ScannerScreen({ navigation }) {
         });
       }
 
-      if (pickerResult.canceled) {
+      if (pickerResult.canceled || !pickerResult.assets || pickerResult.assets.length === 0) {
         return;
       }
 
       const selectedAsset = pickerResult.assets[0];
+      if (!selectedAsset || !selectedAsset.uri) {
+        throw new Error('No valid image selected.');
+      }
       await processImageAnalysis(selectedAsset.uri);
 
     } catch (pickerErr) {
@@ -259,7 +262,7 @@ export default function ScannerScreen({ navigation }) {
       console.error('[IMAGE ANALYSIS ERROR]', analysisErr.message);
       Alert.alert(
         "Analysis Failed",
-        "Couldn't read the food label clearly. Please try a clearer photo."
+        "Unable to read the food label. Please try taking a clearer photo."
       );
     } finally {
       setLoading(false);
