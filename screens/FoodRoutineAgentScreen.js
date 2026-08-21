@@ -13,9 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SPACING, SHADOWS } from '../utils/theme';
-
-const GEMINI_API_KEY = '';
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${GEMINI_API_KEY}`;
+import { API_BASE_URL } from '../utils/config';
 
 const CUSTOM_CHIPS = [
   { text: 'Make it purely vegetarian 🥦' },
@@ -43,6 +41,24 @@ export default function FoodRoutineAgentScreen() {
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
   const [currentPlan, setCurrentPlan] = useState(null);
+  const [apiKey, setApiKey] = useState('');
+
+  // Fetch the Gemini API Key from the backend (.env) dynamically
+  useEffect(() => {
+    const fetchApiKey = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/gemini-key`);
+        const data = await response.json();
+        if (data.apiKey) {
+          const key = data.apiKey.split(' ')[0].trim();
+          setApiKey(key);
+        }
+      } catch (error) {
+        console.error('Error fetching Gemini API key from backend:', error.message);
+      }
+    };
+    fetchApiKey();
+  }, []);
 
   // States: 'menu' (showing option buttons), 'input_disease' (asking for disease), 'active_routine' (displaying table + customizations)
   const [appMode, setAppMode] = useState('menu');
@@ -65,6 +81,32 @@ export default function FoodRoutineAgentScreen() {
   }, [loading]);
 
   const sendQueryToGemini = async (queryText, isCustomization = false, existingPlan = null) => {
+    let activeKey = apiKey;
+    if (!activeKey) {
+      try {
+        const keyRes = await fetch(`${API_BASE_URL}/gemini-key`);
+        const keyData = await keyRes.json();
+        if (keyData.apiKey) {
+          activeKey = keyData.apiKey.split(' ')[0].trim();
+          setApiKey(activeKey);
+        }
+      } catch (e) {
+        console.error('API key retrieval failed on send:', e.message);
+      }
+    }
+
+    if (!activeKey) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: String(Date.now()),
+          role: 'assistant',
+          text: '⚠️ Gemini API Key could not be loaded from backend server. Please verify the backend server is running and configured correctly.',
+        },
+      ]);
+      return;
+    }
+
     setLoading(true);
     setTipIndex(0);
 
@@ -98,7 +140,8 @@ Step 2: If it is a valid disease/condition/goal, return:
     }
 
     try {
-      const response = await fetch(GEMINI_URL, {
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${activeKey}`;
+      const response = await fetch(geminiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
