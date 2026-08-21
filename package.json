@@ -1,0 +1,11 @@
+{
+  "name": "arogyaai-root",
+  "version": "1.0.0",
+  "description": "Root workspace for ArogyaAi Client and Server",
+  "scripts": {
+    "start": "npm run client",
+    "client": "npm start --prefix client",
+    "server": "npm start --prefix server"
+  },
+  "private": true
+}
