@@ -41,6 +41,6 @@ yarn-error.*
 /android
 
 # backend local files
-backend/.env
-backend/node_modules/
+server/.env
+server/node_modules/
 
