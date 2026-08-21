@@ -42,6 +42,14 @@ app.get('/api/health', (req, res) => {
 });
 
 /**
+ * Get Gemini API Key (loaded from .env)
+ * GET /api/gemini-key
+ */
+app.get('/api/gemini-key', (req, res) => {
+  res.json({ apiKey: process.env.GEMINI_API_KEY || '' });
+});
+
+/**
  * Analyze Food Label Image Endpoint
  * POST /api/analyze-food-label
  * Accepts: multipart/form-data (image field) or JSON body with {"test": true}

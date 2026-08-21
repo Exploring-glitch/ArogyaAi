@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import SplashScreen from '../screens/SplashScreen';
 import HomeScreen from '../screens/HomeScreen';
+import FoodRoutineAgentScreen from '../screens/FoodRoutineAgentScreen';
 import ScannerScreen from '../screens/ScannerScreen';
 import CompareScreen from '../screens/CompareScreen';
 import ProfileScreen from '../screens/ProfileScreen';
@@ -24,6 +25,8 @@ function MainTabsNavigator() {
 
           if (route.name === 'Home') {
             iconName = focused ? 'home' : 'home-outline';
+          } else if (route.name === 'DietAgent') {
+            iconName = focused ? 'restaurant' : 'restaurant-outline';
           } else if (route.name === 'Scanner') {
             iconName = focused ? 'scan' : 'scan-outline';
           } else if (route.name === 'Compare') {
@@ -68,6 +71,11 @@ function MainTabsNavigator() {
         name="Home" 
         component={HomeScreen} 
         options={{ title: '🥗 ArogyaAi' }}
+      />
+      <Tab.Screen 
+        name="DietAgent" 
+        component={FoodRoutineAgentScreen} 
+        options={{ title: '🤖 Diet AI Agent' }}
       />
       <Tab.Screen 
         name="Scanner" 
