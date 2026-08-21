@@ -30,7 +30,7 @@ const ROTATING_TIPS = [
   "Tip: Green tea and herbal infusions provide antioxidants that support detoxification."
 ];
 
-export default function FoodRoutineAgentScreen() {
+export default function FoodRoutineAgentScreen({ navigation }) {
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
@@ -64,6 +64,24 @@ export default function FoodRoutineAgentScreen() {
   const [appMode, setAppMode] = useState('menu');
 
   const [activeWeek, setActiveWeek] = useState(1);
+
+  // Dynamically set header button for End Chat
+  useEffect(() => {
+    if (appMode !== 'menu') {
+      navigation.setOptions({
+        headerRight: () => (
+          <TouchableOpacity style={styles.headerEndChatButton} onPress={handleEndChat} activeOpacity={0.7}>
+            <Ionicons name="close-circle" size={14} color={COLORS.danger} />
+            <Text style={styles.headerEndChatButtonText}>End Chat</Text>
+          </TouchableOpacity>
+        ),
+      });
+    } else {
+      navigation.setOptions({
+        headerRight: null,
+      });
+    }
+  }, [appMode, navigation]);
   const [activeDay, setActiveDay] = useState('Monday');
   const [tipIndex, setTipIndex] = useState(0);
 
@@ -338,9 +356,9 @@ Step 2: If it is a valid disease/condition/goal, return:
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
         style={styles.keyboardView}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 125 : 80}
       >
         <ScrollView
           ref={scrollViewRef}
@@ -570,15 +588,7 @@ Step 2: If it is a valid disease/condition/goal, return:
           </View>
         )}
 
-        {/* End Chat floating bar when chat is active */}
-        {appMode !== 'menu' && !loading && (
-          <View style={styles.activeChatHeader}>
-            <TouchableOpacity style={styles.endChatButton} onPress={handleEndChat}>
-              <Ionicons name="close-circle" size={16} color={COLORS.danger} />
-              <Text style={styles.endChatButtonText}>End Chat & View Options</Text>
-            </TouchableOpacity>
-          </View>
-        )}
+        {/* End Chat button has been relocated to the top headerRight */}
 
         {/* Chat input box - visible only when asking for disease or when routine is active */}
         {appMode !== 'menu' && (
@@ -974,5 +984,22 @@ const styles = StyleSheet.create({
   },
   sendButtonDisabled: {
     backgroundColor: '#94A3B8',
+  },
+  headerEndChatButton: {
+    marginRight: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEE2E2',
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  headerEndChatButtonText: {
+    fontSize: 10,
+    color: COLORS.danger,
+    fontWeight: FONTS.bold,
+    marginLeft: 3,
   },
 });
