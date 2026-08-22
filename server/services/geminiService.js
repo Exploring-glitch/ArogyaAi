@@ -107,12 +107,17 @@ Allergens:
       model: 'gemini-3.6-flash',
       contents: [
         {
-          inlineData: {
-            data: fileBuffer.toString('base64'),
-            mimeType: mimeType
-          }
-        },
-        prompt
+          role: 'user',
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                data: fileBuffer.toString('base64'),
+                mimeType: mimeType
+              }
+            }
+          ]
+        }
       ],
       config: {
         responseMimeType: 'application/json',
@@ -175,6 +180,95 @@ Allergens:
   }
 }
 
+/**
+ * Generates 2-3 healthier, real product alternatives available in the market.
+ * Uses Gemini to query product alternatives and nutrition details.
+ * 
+ * @param {string} productName - Name of the scanned product
+ * @param {string} category - Category of the product
+ * @returns {Promise<Object>} The structured recommendations JSON
+ */
+async function getAlternativesForProduct(productName, category) {
+  if (!ai) {
+    throw new Error('Gemini API client is not initialized.');
+  }
+
+  console.log(`[GEMINI] Generating alternatives for: ${productName}`);
+
+  const prompt = `You are ArogyaAi's food-label recommendation system.
+Analyze the food product: "${productName}" (Category: "${category}").
+Identify 2 to 3 real, actual, healthier alternative products that are widely available in the Indian/global market.
+For each alternative product, compare it to "${productName}" and explain why it is healthier (e.g. lower sodium, less added sugar, higher fibre, no artificial preservatives).
+You MUST provide the name of the alternative, the brand, an estimated health score (0-100), health grade (A, B, C, D), and a specific health-based comparison reason.
+Include matching emoji (e.g. 🍅 for ketchup alternatives, 🥤 for cola, 🥥 for coconut water).
+Also estimate the nutritional values per 100g (or per serving if appropriate) for each alternative product. Make sure these values are realistic.
+
+Return a structured JSON object containing:
+- alternatives: an array of alternative products, each having name, brand, score, grade, price, reason, emoji, and a nutrition object.
+Do NOT guess unrealistic nutrition values. Use realistic estimates if you cannot find exact packaging data.
+`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.6-flash',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            alternatives: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING' },
+                  brand: { type: 'STRING', nullable: true },
+                  score: { type: 'NUMBER' },
+                  grade: { type: 'STRING' },
+                  price: { type: 'STRING', nullable: true },
+                  reason: { type: 'STRING' },
+                  emoji: { type: 'STRING' },
+                  nutrition: {
+                    type: 'OBJECT',
+                    properties: {
+                      calories: { type: 'STRING' },
+                      protein: { type: 'STRING' },
+                      carbohydrates: { type: 'STRING' },
+                      sugar: { type: 'STRING' },
+                      fat: { type: 'STRING' },
+                      saturatedFat: { type: 'STRING' },
+                      fibre: { type: 'STRING' },
+                      sodium: { type: 'STRING' }
+                    },
+                    required: ["calories", "protein", "carbohydrates", "sugar", "fat", "saturatedFat", "fibre", "sodium"]
+                  }
+                },
+                required: ["name", "score", "grade", "reason", "emoji", "nutrition"]
+              }
+            }
+          },
+          required: ["alternatives"]
+        }
+      }
+    });
+
+    console.log('[GEMINI] Recommendations response received');
+
+    if (!response || !response.text) {
+      throw new Error('Received empty response from Gemini API.');
+    }
+
+    const parsedJson = JSON.parse(response.text);
+    return parsedJson;
+
+  } catch (apiError) {
+    console.error('[GEMINI ERROR] Recommendation generation failed:', apiError.message);
+    throw apiError;
+  }
+}
+
 module.exports = {
-  analyzeFoodLabel
+  analyzeFoodLabel,
+  getAlternativesForProduct
 };

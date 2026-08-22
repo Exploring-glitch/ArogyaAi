@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, View, ScrollView, Text } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, View, ScrollView, Text, ActivityIndicator } from 'react-native';
 import { COLORS, FONTS, SPACING } from '../utils/theme';
 import { calculateHealthScore } from '../utils/scoringEngine';
 import { recommendationService } from '../services/recommendationService';
@@ -49,8 +49,42 @@ export default function ProductAnalysisScreen({ route, navigation }) {
   const resolvedAllergens = scanData?.allergens || ['Gluten', 'Nuts'];
   const resolvedCategory = scanData?.category || (resolvedName.toLowerCase().includes('juice') ? 'beverage' : resolvedName.toLowerCase().includes('chips') ? 'snack' : 'grain');
 
-  // Fetch mock alternatives based on category from modular recommendation service
-  const alternatives = recommendationService.getAlternatives(resolvedCategory);
+  const [alternatives, setAlternatives] = useState([]);
+  const [loadingAlternatives, setLoadingAlternatives] = useState(true);
+
+  const getScoreColor = (score) => {
+    if (score >= 80) return COLORS.success || '#10B981';
+    if (score >= 60) return COLORS.success || '#10B981';
+    if (score >= 40) return COLORS.warning || '#F59E0B';
+    if (score >= 20) return '#F97316';
+    return COLORS.danger || '#EF4444';
+  };
+
+  useEffect(() => {
+    let active = true;
+    const fetchAlternatives = async () => {
+      setLoadingAlternatives(true);
+      try {
+        const data = await recommendationService.getAlternativesAsync(resolvedName, resolvedCategory);
+        if (active) {
+          const processed = data.map((alt, idx) => ({
+            ...alt,
+            id: alt.id || `alt-${idx}-${Date.now()}`,
+            color: alt.color || getScoreColor(alt.score)
+          }));
+          setAlternatives(processed);
+        }
+      } catch (err) {
+        console.error('[ANALYSIS SCREEN] Error fetching alternatives:', err);
+      } finally {
+        if (active) {
+          setLoadingAlternatives(false);
+        }
+      }
+    };
+    fetchAlternatives();
+    return () => { active = false; };
+  }, [resolvedName, resolvedCategory]);
 
   const handleCompare = (alternativeProduct) => {
     // Navigate to Compare screen inside MainTabs with parameters pre-loaded
@@ -65,7 +99,10 @@ export default function ProductAnalysisScreen({ route, navigation }) {
           emoji: resolvedName.toLowerCase().includes('juice') ? '🍊' : resolvedName.toLowerCase().includes('chips') ? '🥔' : resolvedName.toLowerCase().includes('noodles') ? '🍜' : '🥗',
           nutrition: resolvedNutrition
         },
-        productB: alternativeProduct
+        productB: {
+          ...alternativeProduct,
+          color: alternativeProduct.color || getScoreColor(alternativeProduct.score)
+        }
       }
     });
   };
@@ -97,13 +134,19 @@ export default function ProductAnalysisScreen({ route, navigation }) {
         <Text style={styles.sectionTitle}>🍀 Better Alternatives</Text>
         <Text style={styles.sectionSubtitle}>Healthy substitutes recommended in this food category</Text>
         
-        {alternatives.map((alt) => (
-          <AlternativeCard
-            key={alt.id}
-            product={alt}
-            onCompare={handleCompare}
-          />
-        ))}
+        {loadingAlternatives ? (
+          <ActivityIndicator size="small" color={COLORS.primary} style={{ marginVertical: SPACING.md }} />
+        ) : alternatives.length > 0 ? (
+          alternatives.map((alt) => (
+            <AlternativeCard
+              key={alt.id}
+              product={alt}
+              onCompare={handleCompare}
+            />
+          ))
+        ) : (
+          <Text style={styles.noAlternativesText}>No healthier alternatives found for this product.</Text>
+        )}
       </View>
 
       {/* Action Buttons */}
@@ -145,5 +188,12 @@ const styles = StyleSheet.create({
   actionRow: {
     marginTop: SPACING.sm,
     marginBottom: SPACING.md,
+  },
+  noAlternativesText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontStyle: 'italic',
+    textAlign: 'center',
+    marginVertical: SPACING.md,
   },
 });

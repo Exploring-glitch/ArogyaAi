@@ -101,6 +101,29 @@ app.post('/api/analyze-food-label', (req, res) => {
   });
 });
 
+/**
+ * Get Healthy Alternatives Endpoint
+ * POST /api/recommendations
+ * Body: { productName, category }
+ */
+app.post('/api/recommendations', async (req, res) => {
+  try {
+    const { productName, category } = req.body;
+    if (!productName) {
+      return res.status(400).json({ status: 'error', message: 'productName is required' });
+    }
+    console.log(`[RECOMMENDATIONS] Fetching alternatives for product: ${productName} (${category})`);
+    const recommendations = await geminiService.getAlternativesForProduct(productName, category);
+    res.json(recommendations);
+  } catch (error) {
+    console.error('[API ERROR] Failed to fetch recommendations:', error.message);
+    res.status(500).json({
+      status: "error",
+      message: "Unable to generate alternatives. Please try again."
+    });
+  }
+});
+
 // Start Express Server
 app.listen(PORT, () => {
   console.log(`[SERVER] ArogyaAi backend server running on port ${PORT}`);

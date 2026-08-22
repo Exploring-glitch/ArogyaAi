@@ -1,4 +1,5 @@
 import { COLORS } from '../utils/theme';
+import { API_BASE_URL } from '../utils/config';
 
 const MOCK_ALTERNATIVES = {
   beverage: [
@@ -221,6 +222,33 @@ export const recommendationService = {
       return MOCK_ALTERNATIVES.snack;
     }
     return MOCK_ALTERNATIVES.grain; // Default to grain/noodles/muesli
+  },
+
+  /**
+   * Fetch real-time healthy alternatives from backend API
+   */
+  getAlternativesAsync: async (productName, category) => {
+    try {
+      console.log(`[recommendationService] Fetching real-time alternatives for: ${productName}`);
+      const response = await fetch(`${API_BASE_URL}/recommendations`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ productName, category })
+      });
+      if (!response.ok) {
+        throw new Error(`Server returned HTTP status ${response.status}`);
+      }
+      const data = await response.json();
+      if (data && Array.isArray(data.alternatives)) {
+        return data.alternatives;
+      }
+      return recommendationService.getAlternatives(category);
+    } catch (err) {
+      console.warn('[recommendationService] Failed to load dynamic alternatives, using fallback:', err.message);
+      return recommendationService.getAlternatives(category);
+    }
   }
 };
 
