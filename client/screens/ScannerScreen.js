@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Animated, LayoutAnimation, Platform, UIManager, ActivityIndicator, Alert } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Animated, LayoutAnimation, Platform, UIManager, ActivityIndicator, Alert, Image } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useIsFocused } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -18,6 +18,7 @@ export default function ScannerScreen({ navigation }) {
   const [loadingMessage, setLoadingMessage] = useState('Analyzing Product Details...');
   const [scanned, setScanned] = useState(false);
   const [lastBarcode, setLastBarcode] = useState(null); // Displays scanned barcode temporarily
+  const [selectedImage, setSelectedImage] = useState(null); // Displays selected image preview before uploading
 
   // Camera permissions hook
   const [permission, requestPermission] = useCameraPermissions();
@@ -34,6 +35,7 @@ export default function ScannerScreen({ navigation }) {
       console.log('[SCANNER] Scanner Screen is now focused. Resetting scanned state to false.');
       setScanned(false);
       setLastBarcode(null);
+      setSelectedImage(null);
     }
   }, [isFocused]);
 
@@ -43,6 +45,7 @@ export default function ScannerScreen({ navigation }) {
     setScanMode(mode);
     setScanned(false);
     setLastBarcode(null);
+    setSelectedImage(null);
   };
 
   // Start laser loop animation
@@ -228,7 +231,8 @@ export default function ScannerScreen({ navigation }) {
       if (!selectedAsset || !selectedAsset.uri) {
         throw new Error('No valid image selected.');
       }
-      await processImageAnalysis(selectedAsset.uri);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setSelectedImage(selectedAsset.uri);
 
     } catch (pickerErr) {
       console.error('[PICKER ERROR]', pickerErr.message);
@@ -252,6 +256,7 @@ export default function ScannerScreen({ navigation }) {
       
       console.log(`[NAVIGATION] Opening Product Analysis: ${result.productName}`);
       setFlashOn(false);
+      setSelectedImage(null); // Reset preview on success navigation
       
       navigation.navigate('ProductAnalysis', {
         productName: result.productName,
@@ -272,6 +277,10 @@ export default function ScannerScreen({ navigation }) {
 
   // Render viewfinder overlay with real CameraView inside
   const renderCameraViewframe = () => {
+    if (scanMode !== 'barcode') {
+      return null;
+    }
+
     if (!permission) {
       return (
         <View style={styles.placeholderCamera}>
@@ -300,7 +309,7 @@ export default function ScannerScreen({ navigation }) {
         barcodeScannerSettings={{
           barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'],
         }}
-        onBarcodeScanned={scanned || scanMode !== 'barcode' ? undefined : handleBarcodeScanned}
+        onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
         enableTorch={flashOn}
       />
     );
@@ -326,15 +335,17 @@ export default function ScannerScreen({ navigation }) {
           <Text style={styles.controlBtnText}>✕ Close</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.controlBtn, flashOn && styles.controlBtnActive]}
-          onPress={() => setFlashOn(!flashOn)}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.controlBtnText, flashOn && styles.controlBtnTextActive]}>
-            {flashOn ? '⚡ Flash ON' : '⚡ Flash OFF'}
-          </Text>
-        </TouchableOpacity>
+        {scanMode === 'barcode' && (
+          <TouchableOpacity
+            style={[styles.controlBtn, flashOn && styles.controlBtnActive]}
+            onPress={() => setFlashOn(!flashOn)}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.controlBtnText, flashOn && styles.controlBtnTextActive]}>
+              {flashOn ? '⚡ Flash ON' : '⚡ Flash OFF'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Mode Tabs */}
@@ -362,59 +373,135 @@ export default function ScannerScreen({ navigation }) {
         </View>
       </View>
 
-      {/* Scanning Viewfinder Frame Area */}
-      <View style={styles.viewfinderWrapper}>
-        <View style={[
-          styles.viewfinder,
-          scanMode === 'barcode' ? styles.viewfinderBarcode : styles.viewfinderLabel
-        ]}>
-          {/* Inject Camera View in viewfinder */}
-          {renderCameraViewframe()}
+      {scanMode === 'label' ? (
+        <View style={styles.ocrContainer}>
+          <View style={styles.ocrCard}>
+            {selectedImage ? (
+              <View style={styles.previewContainer}>
+                <View style={styles.iconContainer}>
+                  <Text style={styles.ocrIcon}>🖼️</Text>
+                </View>
+                
+                <Text style={styles.ocrTitle}>Confirm Image</Text>
+                <Text style={styles.ocrSubtitle}>
+                  Ensure the ingredients list is readable before uploading and starting the AI analysis.
+                </Text>
 
-          {/* Scanning box corners */}
-          <View style={styles.cornerTopLeft} />
-          <View style={styles.cornerTopRight} />
-          <View style={styles.cornerBottomLeft} />
-          <View style={styles.cornerBottomRight} />
+                <Image
+                  source={{ uri: selectedImage }}
+                  style={styles.previewImage}
+                  resizeMode="contain"
+                />
 
-          {/* Red line indicator for Barcode */}
-          {scanMode === 'barcode' && <View style={styles.barcodeCenterLine} />}
+                <TouchableOpacity
+                  style={styles.ocrPrimaryBtn}
+                  onPress={() => processImageAnalysis(selectedImage)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.ocrPrimaryBtnText}>🚀 Done / Upload Image</Text>
+                </TouchableOpacity>
 
-          <Animated.View style={[
-            styles.laserLine,
-            scanMode === 'barcode' ? styles.laserRed : styles.laserGreen,
-            { transform: [{ translateY: laserTranslateY }] }
-          ]} />
-        </View>
+                <TouchableOpacity
+                  style={styles.ocrSecondaryBtn}
+                  onPress={() => {
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                    setSelectedImage(null);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.ocrSecondaryBtnText}>🔄 Choose Different Photo</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <>
+                <View style={styles.iconContainer}>
+                  <Text style={styles.ocrIcon}>📄</Text>
+                </View>
+                
+                <Text style={styles.ocrTitle}>Analyze Food Label</Text>
+                <Text style={styles.ocrSubtitle}>
+                  Take a photo or upload an image of the ingredients list & nutrition facts table to analyze its health rating.
+                </Text>
 
-        <Text style={styles.instructionText}>
-          {scanMode === 'barcode'
-            ? 'Align barcode inside the frame to scan'
-            : 'Position ingredients label text within the frame'}
-        </Text>
-        
-        {/* Scanned Barcode Overlay text */}
-        {lastBarcode && (
-          <View style={styles.barcodeDisplayBox}>
-            <Text style={styles.barcodeDisplayText}>Scanned Barcode: {lastBarcode}</Text>
+                <TouchableOpacity
+                  style={styles.ocrPrimaryBtn}
+                  onPress={() => launchRealImagePicker(true)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.ocrPrimaryBtnText}>📷 Take Photo of Label</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.ocrSecondaryBtn}
+                  onPress={() => launchRealImagePicker(false)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.ocrSecondaryBtnText}>🖼️ Choose from Gallery</Text>
+                </TouchableOpacity>
+                
+                <View style={styles.tipsBox}>
+                  <Text style={styles.tipsTitle}>💡 Tips for best results:</Text>
+                  <Text style={styles.tipsText}>• Ensure text is clearly visible and in focus</Text>
+                  <Text style={styles.tipsText}>• Avoid glares or shadows on the packaging</Text>
+                  <Text style={styles.tipsText}>• Capture the entire list of ingredients</Text>
+                </View>
+              </>
+            )}
           </View>
-        )}
-      </View>
+        </View>
+      ) : (
+        <>
+          {/* Scanning Viewfinder Frame Area */}
+          <View style={styles.viewfinderWrapper}>
+            <View style={[
+              styles.viewfinder,
+              styles.viewfinderBarcode
+            ]}>
+              {/* Inject Camera View in viewfinder */}
+              {renderCameraViewframe()}
 
-      {/* Action panel at bottom */}
-      <View style={styles.bottomSection}>
-        <TouchableOpacity
-          style={styles.galleryBtn}
-          onPress={handlePickFromGallery}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.galleryBtnText}>
-            {scanMode === 'barcode'
-              ? '🖼️ Choose Barcode Image from Gallery'
-              : '📷 Scan Food Label (Gallery / Camera)'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+              {/* Scanning box corners */}
+              <View style={styles.cornerTopLeft} />
+              <View style={styles.cornerTopRight} />
+              <View style={styles.cornerBottomLeft} />
+              <View style={styles.cornerBottomRight} />
+
+              {/* Red line indicator for Barcode */}
+              <View style={styles.barcodeCenterLine} />
+
+              <Animated.View style={[
+                styles.laserLine,
+                styles.laserRed,
+                { transform: [{ translateY: laserTranslateY }] }
+              ]} />
+            </View>
+
+            <Text style={styles.instructionText}>
+              Align barcode inside the frame to scan
+            </Text>
+            
+            {/* Scanned Barcode Overlay text */}
+            {lastBarcode && (
+              <View style={styles.barcodeDisplayBox}>
+                <Text style={styles.barcodeDisplayText}>Scanned Barcode: {lastBarcode}</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Action panel at bottom */}
+          <View style={styles.bottomSection}>
+            <TouchableOpacity
+              style={styles.galleryBtn}
+              onPress={handlePickFromGallery}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.galleryBtnText}>
+                🖼️ Choose Barcode Image from Gallery
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -662,5 +749,111 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: FONTS.semibold,
+  },
+  ocrContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.xl,
+  },
+  ocrCard: {
+    width: '100%',
+    backgroundColor: '#1E293B',
+    borderRadius: 24,
+    padding: SPACING.xl,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    ...SHADOWS.large,
+  },
+  iconContainer: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: 'rgba(10, 92, 54, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(10, 92, 54, 0.4)',
+  },
+  ocrIcon: {
+    fontSize: 32,
+  },
+  ocrTitle: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: FONTS.bold,
+    marginBottom: SPACING.xs,
+    textAlign: 'center',
+  },
+  ocrSubtitle: {
+    color: '#94A3B8',
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: SPACING.lg,
+  },
+  ocrPrimaryBtn: {
+    width: '100%',
+    backgroundColor: COLORS.primary,
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+    ...SHADOWS.medium,
+  },
+  ocrPrimaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: FONTS.bold,
+  },
+  ocrSecondaryBtn: {
+    width: '100%',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+    marginBottom: SPACING.lg,
+  },
+  ocrSecondaryBtnText: {
+    color: '#E2E8F0',
+    fontSize: 15,
+    fontWeight: FONTS.semibold,
+  },
+  tipsBox: {
+    width: '100%',
+    backgroundColor: 'rgba(15, 23, 42, 0.4)',
+    borderRadius: 12,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  tipsTitle: {
+    color: '#FEF08A',
+    fontSize: 13,
+    fontWeight: FONTS.bold,
+    marginBottom: 6,
+  },
+  tipsText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  previewContainer: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  previewImage: {
+    width: '100%',
+    height: 220,
+    borderRadius: 16,
+    marginBottom: SPACING.lg,
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
 });
