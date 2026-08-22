@@ -90,6 +90,24 @@ export default function HomeScreen({ navigation }) {
         />
       </View>
 
+      {/* Illness Diet Advisor Card */}
+      <View style={[styles.scanCard, { borderColor: '#E2E8F0', marginTop: -SPACING.sm, marginBottom: SPACING.lg }]}>
+        <View style={styles.scanHeader}>
+          <View style={[styles.scanIconContainer, { backgroundColor: '#FEF2F2' }]}>
+            <Text style={styles.scanIconEmoji}>🤒</Text>
+          </View>
+          <View style={styles.scanTextContainer}>
+            <Text style={styles.scanCardTitle}>Illness Diet Advisor</Text>
+            <Text style={styles.scanCardSubtitle}>Safe packaged foods to consume during illness</Text>
+          </View>
+        </View>
+        <CustomButton
+          title="Open Advisor"
+          onPress={() => navigation.navigate('IllnessGuidance')}
+          variant="secondary"
+        />
+      </View>
+
       {/* Your Goal Section */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Your Goal</Text>

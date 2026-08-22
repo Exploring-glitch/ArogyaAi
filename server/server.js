@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
 const geminiService = require('./services/geminiService');
+const illnessService = require('./services/illnessService');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -120,6 +121,29 @@ app.post('/api/recommendations', async (req, res) => {
     res.status(500).json({
       status: "error",
       message: "Unable to generate alternatives. Please try again."
+    });
+  }
+});
+
+/**
+ * Get Illness Diet Guidance Endpoint
+ * POST /api/illness-guidance
+ * Body: { query }
+ */
+app.post('/api/illness-guidance', async (req, res) => {
+  try {
+    const { query } = req.body;
+    if (!query) {
+      return res.status(400).json({ status: 'error', message: 'query is required' });
+    }
+    console.log(`[ILLNESS] Fetching guidance for query: ${query}`);
+    const guidance = await illnessService.getIllnessGuidance(query);
+    res.json(guidance);
+  } catch (error) {
+    console.error('[API ERROR] Failed to fetch illness guidance:', error.message);
+    res.status(500).json({
+      status: "error",
+      message: "Unable to retrieve guidance. Please try again."
     });
   }
 });

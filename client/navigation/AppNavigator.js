@@ -10,6 +10,7 @@ import ScannerScreen from '../screens/ScannerScreen';
 import CompareScreen from '../screens/CompareScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import ProductAnalysisScreen from '../screens/ProductAnalysisScreen';
+import IllnessGuidanceScreen from '../screens/IllnessGuidanceScreen';
 import { COLORS, FONTS } from '../utils/theme';
 
 const Stack = createNativeStackNavigator();
@@ -130,6 +131,11 @@ export default function AppNavigator() {
         name="ProductAnalysis" 
         component={ProductAnalysisScreen} 
         options={{ title: '🔍 Analysis Details', headerBackTitle: 'Back' }}
+      />
+      <Stack.Screen 
+        name="IllnessGuidance" 
+        component={IllnessGuidanceScreen} 
+        options={{ title: '🤒 Illness Diet Advisor', headerBackTitle: 'Back' }}
       />
     </Stack.Navigator>
   );

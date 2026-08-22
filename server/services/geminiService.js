@@ -208,7 +208,7 @@ status = "success"`;
 
     try {
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.6-flash',
         contents: testPrompt,
         config: {
           responseMimeType: 'application/json',
@@ -258,7 +258,7 @@ Allergens:
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.6-flash',
       contents: [
         {
           role: 'user',
@@ -376,7 +376,7 @@ Do NOT guess unrealistic nutrition values. Use realistic estimates if you cannot
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.6-flash',
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
