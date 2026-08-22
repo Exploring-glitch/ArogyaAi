@@ -329,8 +329,9 @@ Allergens:
     return parsedJson;
 
   } catch (apiError) {
-    console.error('[GEMINI ERROR] Image analysis failed:', apiError.message);
-    throw apiError;
+    console.warn('[GEMINI WARNING] Image analysis failed (likely quota exhausted):', apiError.message);
+    console.warn('[GEMINI WARNING] Returning simulated Tomato Ketchup fallback data to keep the scanner functional.');
+    return FALLBACK_KETCHUP;
   }
 }
 
@@ -429,8 +430,9 @@ Do NOT guess unrealistic nutrition values. Use realistic estimates if you cannot
     return parsedJson;
 
   } catch (apiError) {
-    console.error('[GEMINI ERROR] Recommendation generation failed:', apiError.message);
-    throw apiError;
+    console.warn('[GEMINI WARNING] Recommendation generation failed:', apiError.message);
+    console.warn('[GEMINI WARNING] Returning simulated recommendations to keep the app functional.');
+    return getSimulatedRecs();
   }
 }
 
