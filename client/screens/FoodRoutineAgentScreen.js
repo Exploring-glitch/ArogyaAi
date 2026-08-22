@@ -158,7 +158,7 @@ Step 2: If it is a valid disease/condition/goal, return:
     }
 
     try {
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${activeKey}`;
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${activeKey}`;
       const response = await fetch(geminiUrl, {
         method: 'POST',
         headers: {
